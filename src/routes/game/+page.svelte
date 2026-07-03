@@ -89,35 +89,46 @@
 		{:else}
 			<main class="mx-auto flex w-full max-w-180 flex-1 flex-col justify-center gap-6 p-6">
 				<section class="shadow-brutal-lg border-[3px] border-ink bg-surface p-6">
-					<h2 class="font-sans text-4xl font-bold tracking-tight uppercase">Results</h2>
-					<hr class="mt-4 border-t border-line" />
-
 					{#if game.results}
-						<p class="mt-4 font-mono text-sm">
-							TASKS {game.results.tasksDone}/{game.results.tasksTotal} —
-							{game.results.sharedWin ? 'SHARED WIN.' : 'SHARED LOSS.'}
+						<h2 class="font-sans text-5xl font-bold tracking-tight uppercase">
+							{game.results.sharedWin ? 'Shared win.' : 'Shared loss.'}
+						</h2>
+						<p class="mt-3 font-mono text-sm text-ink-muted">
+							TASKS {game.results.tasksDone}/{game.results.tasksTotal}. OBJECTIVES REVEALED.
 						</p>
-						<ul class="mt-6 flex flex-col gap-4">
+						<hr class="mt-4 border-t border-line" />
+						<ul class="mt-6 flex flex-col gap-6">
 							{#each game.results.players as result (result.sessionId)}
-								<li class="flex flex-col gap-1 border-b border-line pb-4">
-									<div class="flex items-center gap-3">
+								<li class="flex flex-col gap-2 border-b border-line pb-6 last:border-b-0 last:pb-0">
+									<div class="flex flex-wrap items-center gap-3">
 										<PlayerChip seat={result.seat} name={result.name} />
-										<span
-											class="font-mono text-xs font-semibold {result.objectiveComplete
-												? 'text-player-teal'
-												: 'text-player-red'}"
-										>
-											{result.objectiveComplete ? 'COMPLETE' : 'INCOMPLETE'}
-										</span>
 										{#if result.exposed}
-											<span class="bg-player-red px-1.5 font-mono text-xs text-paper">EXPOSED</span>
+											<span class="bg-player-red px-1.5 py-0.5 font-mono text-xs text-paper">
+												EXPOSED
+											</span>
 										{/if}
 									</div>
 									<p class="text-sm text-ink-muted">{result.objectiveDescription}</p>
+									<p class="font-mono text-xs font-semibold">
+										<span>PERSONAL:</span>
+										<span class={result.objectiveComplete ? 'text-player-teal' : 'text-player-red'}>
+											{result.objectiveComplete ? 'COMPLETE' : 'INCOMPLETE'}
+										</span>
+										<span class="ml-4">SOCIAL:</span>
+										{#if result.voteCorrect === null}
+											<span class="text-ink-muted">NO VOTE</span>
+										{:else if result.voteCorrect}
+											<span class="text-player-teal">CORRECT CALL</span>
+										{:else}
+											<span class="text-player-red">WRONG CALL</span>
+										{/if}
+									</p>
 								</li>
 							{/each}
 						</ul>
 					{:else}
+						<h2 class="font-sans text-4xl font-bold tracking-tight uppercase">Results</h2>
+						<hr class="mt-4 border-t border-line" />
 						<p class="mt-4 font-mono text-sm">COMPILING RESULTS...</p>
 					{/if}
 				</section>
