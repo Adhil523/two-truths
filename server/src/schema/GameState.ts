@@ -25,6 +25,8 @@ export class ItemState extends Schema {
 export class GameState extends Schema {
 	@type({ map: Player }) players = new MapSchema<Player>();
 	@type('string') phase: Phase = 'lobby';
+	/** Whole seconds remaining in the current timed phase. */
+	@type('number') timeLeft = 0;
 	@type('number') tasksDone = 0;
 	@type('number') tasksTotal = 0;
 	@type({ map: ItemState }) items = new MapSchema<ItemState>();

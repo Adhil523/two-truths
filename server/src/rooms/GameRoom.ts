@@ -2,7 +2,9 @@ import { Room, Client } from 'colyseus';
 import {
 	ITEMS,
 	ITEM_PICKUP_RANGE,
+	LIVE_SECONDS,
 	MAX_PLAYERS,
+	MEETING_SECONDS,
 	MIN_PLAYERS_TO_START,
 	MSG,
 	PLAYER_RADIUS,
@@ -15,18 +17,34 @@ import {
 	TICK_RATE,
 	isWalkable,
 	rectContains,
+	roomLabel,
 	zoneAt,
 	type ItemPickupPayload,
 	type LogPayload,
 	type MovePayload,
 	type ObjectiveAssignPayload,
-	type TaskStartPayload
+	type PlayerResult,
+	type ResultsPayload,
+	type TaskStartPayload,
+	type ZoneId
 } from '@two-truths/shared';
 import { GameState, ItemState, Player } from '../schema/GameState';
 import { assignRound, type ObjectiveDef } from '../game/objectives';
 
 interface JoinOptions {
 	name?: string;
+}
+
+interface CreateOptions {
+	/** Playtest overrides for phase durations (seconds, clamped). */
+	liveSeconds?: number;
+	meetingSeconds?: number;
+}
+
+function clampSeconds(value: unknown, fallback: number): number {
+	const n = Number(value);
+	if (!Number.isFinite(n)) return fallback;
+	return Math.min(600, Math.max(3, Math.floor(n)));
 }
 
 interface MoveIntent {
@@ -59,8 +77,17 @@ export class GameRoom extends Room<GameState> {
 	private taskHold = new Map<string, number>();
 	/** Seconds since the live phase began. */
 	private liveElapsed = 0;
+	/** Seconds remaining in the current timed phase (float; ceil is synced). */
+	private phaseRemaining = 0;
+	/** Distinct players seen per room during the live phase. */
+	private visitors = new Map<ZoneId, Set<string>>();
 
-	onCreate() {
+	private liveSeconds = LIVE_SECONDS;
+	private meetingSeconds = MEETING_SECONDS;
+
+	onCreate(options?: CreateOptions) {
+		this.liveSeconds = clampSeconds(options?.liveSeconds, LIVE_SECONDS);
+		this.meetingSeconds = clampSeconds(options?.meetingSeconds, MEETING_SECONDS);
 		for (const item of ITEMS) {
 			this.state.items.set(item.id, new ItemState());
 		}
@@ -72,6 +99,7 @@ export class GameRoom extends Room<GameState> {
 		});
 
 		this.onMessage(MSG.gameStart, (client) => this.handleGameStart(client));
+		this.onMessage(MSG.meetingCall, (client) => this.handleMeetingCall(client));
 		this.onMessage(MSG.taskStart, (client, data: TaskStartPayload) =>
 			this.handleTaskStart(client, data)
 		);
@@ -111,12 +139,16 @@ export class GameRoom extends Room<GameState> {
 	}
 
 	private startLive() {
+		this.lock(); // no joins mid-round
 		this.state.phase = 'live';
 		this.liveElapsed = 0;
+		this.phaseRemaining = this.liveSeconds;
+		this.state.timeLeft = this.liveSeconds;
 		this.state.tasksDone = 0;
 		this.state.tasksTotal = this.state.players.size;
 		this.holders.clear();
 		this.taskHold.clear();
+		this.visitors.clear();
 		this.state.items.forEach((item) => (item.taken = false));
 
 		const assignment = assignRound([...this.state.players.keys()]);
@@ -147,6 +179,62 @@ export class GameRoom extends Room<GameState> {
 		});
 
 		this.broadcastLog('LIVE PHASE BEGAN.');
+	}
+
+	private handleMeetingCall(client: Client) {
+		if (this.state.phase !== 'live') return;
+		if (!this.state.players.has(client.sessionId)) return;
+		this.startMeeting('MEETING CALLED.');
+	}
+
+	private startMeeting(announcement: string) {
+		this.state.players.forEach((_player, sessionId) => this.stopTask(sessionId));
+		this.intents.clear();
+		this.state.phase = 'meeting';
+		this.phaseRemaining = this.meetingSeconds;
+		this.state.timeLeft = this.meetingSeconds;
+		this.broadcastLog(announcement, true);
+		this.publishVisitorLog();
+	}
+
+	/** "Room X had N visitors" — public, anonymous, a talking point not a verdict. */
+	private publishVisitorLog() {
+		this.visitors.forEach((sessions, zone) => {
+			if (zone === 'corridor' || sessions.size === 0) return;
+			const n = sessions.size;
+			this.broadcastLog(`${roomLabel(zone)} HAD ${n} VISITOR${n === 1 ? '' : 'S'}.`);
+		});
+	}
+
+	private startResults() {
+		this.state.phase = 'results';
+		this.state.timeLeft = 0;
+		this.phaseRemaining = 0;
+
+		const players: PlayerResult[] = [];
+		this.state.players.forEach((player, sessionId) => {
+			const objective = this.objectives.get(sessionId);
+			if (!objective) return;
+			players.push({
+				sessionId,
+				name: player.name,
+				seat: player.seat,
+				objectiveType: objective.type,
+				objectiveDescription: objective.description,
+				objectiveComplete: objective.complete,
+				exposed: objective.exposed,
+				voteCorrect: null
+			});
+		});
+
+		const payload: ResultsPayload = {
+			sharedWin: this.state.tasksTotal > 0 && this.state.tasksDone >= this.state.tasksTotal,
+			tasksDone: this.state.tasksDone,
+			tasksTotal: this.state.tasksTotal,
+			players
+		};
+		this.broadcast(SRV.results, payload);
+		this.broadcastLog('ROUND OVER. OBJECTIVES REVEALED.');
 	}
 
 	// ---- shared tasks ----
@@ -212,6 +300,8 @@ export class GameRoom extends Room<GameState> {
 	// ---- simulation ----
 
 	private tick(deltaMs: number) {
+		this.countdownTick(deltaMs);
+
 		if (this.state.phase === 'meeting' || this.state.phase === 'results') return;
 
 		this.moveTick(deltaMs);
@@ -220,6 +310,22 @@ export class GameRoom extends Room<GameState> {
 			this.liveElapsed += deltaMs / 1000;
 			this.taskTick(deltaMs);
 			this.spatialTick(deltaMs);
+		}
+	}
+
+	private countdownTick(deltaMs: number) {
+		const phase = this.state.phase;
+		if (phase !== 'live' && phase !== 'meeting') return;
+
+		this.phaseRemaining = Math.max(0, this.phaseRemaining - deltaMs / 1000);
+		const wholeSeconds = Math.ceil(this.phaseRemaining);
+		if (wholeSeconds !== this.state.timeLeft) this.state.timeLeft = wholeSeconds;
+
+		if (this.phaseRemaining > 0) return;
+		if (phase === 'live') {
+			this.startMeeting('TIME UP. MEETING BEGAN.');
+		} else {
+			this.startResults();
 		}
 	}
 
@@ -244,7 +350,18 @@ export class GameRoom extends Room<GameState> {
 				player.y = ny;
 			}
 
-			player.zone = zoneAt(player.x, player.y) ?? 'corridor';
+			const zone = zoneAt(player.x, player.y) ?? 'corridor';
+			if (zone !== player.zone) {
+				player.zone = zone;
+				if (this.state.phase === 'live' && zone !== 'corridor') {
+					let visits = this.visitors.get(zone);
+					if (!visits) {
+						visits = new Set();
+						this.visitors.set(zone, visits);
+					}
+					visits.add(sessionId);
+				}
+			}
 		});
 	}
 
