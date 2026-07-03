@@ -53,7 +53,7 @@ Companion to the [design doc](./two-truths-design-doc.md) and [tech stack doc](.
 
 ## Phase 5 — Meeting & voting
 
-- [ ] `MeetingPanel.svelte`: text chat, claim submission ("someone completed a private objective in Room X"), true/false vote UI
+- [x] `MeetingPanel.svelte`: text chat, claim submission ("someone completed a private objective in Room X"), true/false vote UI
 - [x] Server vote resolution: majority vs reality; correct guess exposes the matching objective; outcome logged (no trust-currency yet, per MVP scope)
 
 ## Phase 6 — Results, tests, polish

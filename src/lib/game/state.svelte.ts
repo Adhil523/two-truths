@@ -2,10 +2,13 @@ import { getStateCallbacks, type Room } from 'colyseus.js';
 import {
 	MSG,
 	SRV,
+	type ChatBroadcastPayload,
 	type LogPayload,
 	type ObjectiveAssignPayload,
 	type Phase,
-	type ResultsPayload
+	type ResultsPayload,
+	type RoomId,
+	type VoteResultPayload
 } from '@two-truths/shared';
 import { joinGameRoom } from './client';
 
@@ -56,6 +59,13 @@ export const game = $state({
 	objective: null as ObjectiveAssignPayload | null,
 	objectiveComplete: false,
 	logs: [] as LogPayload[],
+	chat: [] as ChatBroadcastPayload[],
+	/** Room named by this meeting's claim ('' = no claim yet). */
+	claimRoomId: '',
+	votesCast: 0,
+	/** Local player's vote — null until cast. */
+	myVote: null as boolean | null,
+	voteResult: null as VoteResultPayload | null,
 	results: null as ResultsPayload | null
 });
 
@@ -93,6 +103,11 @@ export function disconnect(): void {
 	game.objective = null;
 	game.objectiveComplete = false;
 	game.logs = [];
+	game.chat = [];
+	game.claimRoomId = '';
+	game.votesCast = 0;
+	game.myVote = null;
+	game.voteResult = null;
 	game.results = null;
 }
 
@@ -118,6 +133,20 @@ export function sendTaskStop(): void {
 
 export function sendItemPickup(itemId: string): void {
 	room?.send(MSG.itemPickup, { itemId });
+}
+
+export function sendChat(text: string): void {
+	room?.send(MSG.chat, { text });
+}
+
+export function sendClaim(roomId: RoomId): void {
+	room?.send(MSG.claimSubmit, { roomId });
+}
+
+export function sendVote(value: boolean): void {
+	if (game.myVote !== null) return;
+	game.myVote = value;
+	room?.send(MSG.vote, { value });
 }
 
 function copyPlayer(target: PlayerView, source: ServerPlayer): void {
@@ -183,6 +212,12 @@ function wireRoom(joined: Room): void {
 	state.listen('tasksTotal', (value: number) => {
 		game.tasksTotal = value;
 	});
+	state.listen('claimRoomId', (value: string) => {
+		game.claimRoomId = value;
+	});
+	state.listen('votesCast', (value: number) => {
+		game.votesCast = value;
+	});
 
 	joined.onMessage(SRV.objectiveAssign, (payload: ObjectiveAssignPayload) => {
 		game.objective = payload;
@@ -195,6 +230,14 @@ function wireRoom(joined: Room): void {
 
 	joined.onMessage(SRV.log, (payload: LogPayload) => {
 		game.logs.push(payload);
+	});
+
+	joined.onMessage(SRV.chat, (payload: ChatBroadcastPayload) => {
+		game.chat.push(payload);
+	});
+
+	joined.onMessage(SRV.voteResult, (payload: VoteResultPayload) => {
+		game.voteResult = payload;
 	});
 
 	joined.onMessage(SRV.results, (payload: ResultsPayload) => {

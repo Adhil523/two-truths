@@ -3,7 +3,7 @@
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
 	interface Props extends HTMLButtonAttributes {
-		variant?: 'primary' | 'secondary' | 'destructive';
+		variant?: 'primary' | 'secondary' | 'destructive' | 'affirm';
 		children: Snippet;
 	}
 
@@ -12,7 +12,8 @@
 	const VARIANTS = {
 		primary: 'bg-ink text-paper',
 		secondary: 'bg-surface text-ink',
-		destructive: 'bg-player-red text-paper'
+		destructive: 'bg-player-red text-paper',
+		affirm: 'bg-player-teal text-paper'
 	} as const;
 </script>
 

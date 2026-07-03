@@ -7,6 +7,7 @@
 	import HudBar from '$lib/game/HudBar.svelte';
 	import LobbyPanel from '$lib/game/LobbyPanel.svelte';
 	import LogFeed from '$lib/game/LogFeed.svelte';
+	import MeetingPanel from '$lib/game/MeetingPanel.svelte';
 	import ObjectiveCard from '$lib/game/ObjectiveCard.svelte';
 	import PhaseBanner from '$lib/game/PhaseBanner.svelte';
 	import ToastHost from '$lib/game/ToastHost.svelte';
@@ -84,20 +85,7 @@
 			</main>
 		{:else if game.phase === 'meeting'}
 			<HudBar />
-			<main class="mx-auto grid w-full max-w-5xl flex-1 gap-6 p-6 md:grid-cols-[3fr_2fr]">
-				<section class="shadow-brutal border-2 border-ink bg-surface p-6">
-					<h2 class="font-sans text-base font-bold tracking-wide uppercase">Discussion</h2>
-					<hr class="mt-3 border-t border-line" />
-					<div class="mt-4">
-						<LogFeed />
-					</div>
-				</section>
-				<section class="shadow-brutal border-2 border-ink bg-surface p-6">
-					<h2 class="font-sans text-base font-bold tracking-wide uppercase">Claim</h2>
-					<hr class="mt-3 border-t border-line" />
-					<p class="mt-4 font-mono text-sm text-ink-muted">AWAITING CLAIM.</p>
-				</section>
-			</main>
+			<MeetingPanel />
 		{:else}
 			<main class="mx-auto flex w-full max-w-180 flex-1 flex-col justify-center gap-6 p-6">
 				<section class="shadow-brutal-lg border-[3px] border-ink bg-surface p-6">
