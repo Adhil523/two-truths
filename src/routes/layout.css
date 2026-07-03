@@ -1,3 +1,41 @@
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/600.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@fontsource/ibm-plex-mono/600.css';
 @import 'tailwindcss';
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
+
+@theme {
+	--color-paper: #f4efe6;
+	--color-surface: #fbf8f1;
+	--color-ink: #17171b;
+	--color-ink-muted: #5a564e;
+	--color-line: #d8d0c0;
+	--color-player-red: #d93025;
+	--color-player-blue: #2454cc;
+	--color-player-yellow: #e5a50a;
+	--color-player-teal: #0e7c7b;
+
+	--font-sans: 'Space Grotesk', system-ui, sans-serif;
+	--font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+	--shadow-brutal-sm: 2px 2px 0 0 var(--color-ink);
+	--shadow-brutal: 4px 4px 0 0 var(--color-ink);
+	--shadow-brutal-lg: 6px 6px 0 0 var(--color-ink);
+
+	--radius: 0px;
+}
+
+@layer base {
+	body {
+		@apply bg-paper font-sans text-ink;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--color-player-blue);
+		outline-offset: 2px;
+	}
+}
