@@ -7,6 +7,8 @@ export class Player extends Schema {
 	@type('string') name = '';
 	/** Join order 0–3; derives shape + color on the client. */
 	@type('number') seat = 0;
+	/** Room the player currently occupies ('corridor' between rooms). */
+	@type('string') zone = 'corridor';
 }
 
 export class GameState extends Schema {

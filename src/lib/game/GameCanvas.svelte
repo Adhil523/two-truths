@@ -2,6 +2,7 @@
 	import { Application, Container, Graphics, Text, type Ticker } from 'pixi.js';
 	import { PLAYER_RADIUS, WORLD, seatColor, seatShape } from '@two-truths/shared';
 	import { game, sendMove, type PlayerView } from './state.svelte';
+	import { buildMapLayer } from './drawMap';
 	import { MONO, PALETTE } from './palette';
 
 	interface PlayerSprite {
@@ -110,6 +111,7 @@
 		let app: Application | undefined;
 		let destroyed = false;
 		const sprites = new Map<string, PlayerSprite>();
+		const playerLayer = new Container();
 
 		const tick = (ticker: Ticker) => {
 			if (!app) return;
@@ -126,7 +128,7 @@
 				if (!sprite) {
 					sprite = makePlayerSprite(player, player.sessionId === game.sessionId);
 					sprite.root.position.set(player.x, player.y);
-					app.stage.addChild(sprite.root);
+					playerLayer.addChild(sprite.root);
 					sprites.set(player.sessionId, sprite);
 				}
 				if (sprite.label.text !== player.name) sprite.label.text = player.name;
@@ -157,6 +159,8 @@
 			app.canvas.style.maxWidth = '100%';
 			app.canvas.style.height = 'auto';
 			host.appendChild(app.canvas);
+			app.stage.addChild(buildMapLayer());
+			app.stage.addChild(playerLayer);
 			app.ticker.add(tick);
 		})();
 

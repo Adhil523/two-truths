@@ -31,9 +31,9 @@ Companion to the [design doc](./two-truths-design-doc.md) and [tech stack doc](.
 
 ## Phase 2 — Map & authoritative movement
 
-- [ ] Render the map (rooms, walls, corridors) in Pixi from `shared/` layout constants
-- [ ] Server-authoritative movement: client sends intent, server validates against walls/bounds at a fixed tick
-- [ ] Server tracks which room each player currently occupies (rectangle containment)
+- [x] Render the map (rooms, walls, corridors) in Pixi from `shared/` layout constants
+- [x] Server-authoritative movement: client sends intent, server validates against walls/bounds at a fixed tick
+- [x] Server tracks which room each player currently occupies (rectangle containment)
 
 ## Phase 3 — Tasks & objectives (the design heart)
 

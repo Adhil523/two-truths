@@ -5,7 +5,8 @@ import {
 	PLAYER_SPEED,
 	SPAWNS,
 	TICK_RATE,
-	WORLD,
+	isWalkable,
+	zoneAt,
 	type MovePayload
 } from '@two-truths/shared';
 import { GameState, Player } from '../schema/GameState';
@@ -66,8 +67,17 @@ export class GameRoom extends Room<GameState> {
 			const nx = player.x + (intent.dx / len) * step;
 			const ny = player.y + (intent.dy / len) * step;
 
-			player.x = Math.min(Math.max(nx, 0), WORLD.width);
-			player.y = Math.min(Math.max(ny, 0), WORLD.height);
+			// Authoritative wall check with axis-separated sliding.
+			if (isWalkable(nx, ny)) {
+				player.x = nx;
+				player.y = ny;
+			} else if (isWalkable(nx, player.y)) {
+				player.x = nx;
+			} else if (isWalkable(player.x, ny)) {
+				player.y = ny;
+			}
+
+			player.zone = zoneAt(player.x, player.y) ?? 'corridor';
 		});
 	}
 
