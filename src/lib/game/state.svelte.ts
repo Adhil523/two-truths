@@ -71,6 +71,17 @@ export const game = $state({
 
 let room: Room | null = null;
 
+declare global {
+	interface Window {
+		/** E2e handle: lets tests read the synced mirror without test-only UI. */
+		__game?: typeof game;
+	}
+}
+
+if (typeof window !== 'undefined') {
+	window.__game = game;
+}
+
 export async function connect(name: string): Promise<void> {
 	if (game.status === 'connecting' || game.status === 'connected') return;
 	game.status = 'connecting';

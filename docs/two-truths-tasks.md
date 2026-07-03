@@ -59,7 +59,7 @@ Companion to the [design doc](./two-truths-design-doc.md) and [tech stack doc](.
 ## Phase 6 — Results, tests, polish
 
 - [x] Results screen: reveal all private objectives; show shared / personal / social outcomes per player
-- [ ] Playwright e2e smoke test: two browser contexts join one room and observe each other's movement
+- [x] Playwright e2e smoke test: two browser contexts join one room and observe each other's movement
 - [ ] Final pass: `pnpm lint`, `svelte-check`, format, README updated with run instructions
 
 ---
