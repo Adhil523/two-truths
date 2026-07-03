@@ -1,3 +1,7 @@
+packages:
+  - server
+  - shared
+
 onlyBuiltDependencies:
   - '@tailwindcss/oxide'
   - esbuild
