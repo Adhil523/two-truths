@@ -1,15 +1,29 @@
 import { Room, Client } from 'colyseus';
 import {
+	ITEMS,
+	ITEM_PICKUP_RANGE,
 	MAX_PLAYERS,
+	MIN_PLAYERS_TO_START,
 	MSG,
+	PLAYER_RADIUS,
 	PLAYER_SPEED,
+	SPATIAL_ALONE_SECONDS,
 	SPAWNS,
+	SRV,
+	TASK_HOLD_SECONDS,
+	TASK_ZONES,
 	TICK_RATE,
 	isWalkable,
+	rectContains,
 	zoneAt,
-	type MovePayload
+	type ItemPickupPayload,
+	type LogPayload,
+	type MovePayload,
+	type ObjectiveAssignPayload,
+	type TaskStartPayload
 } from '@two-truths/shared';
-import { GameState, Player } from '../schema/GameState';
+import { GameState, ItemState, Player } from '../schema/GameState';
+import { assignRound, type ObjectiveDef } from '../game/objectives';
 
 interface JoinOptions {
 	name?: string;
@@ -20,7 +34,16 @@ interface MoveIntent {
 	dy: number;
 }
 
+interface ObjectiveProgress extends ObjectiveDef {
+	complete: boolean;
+	exposed: boolean;
+	/** Spatial: uninterrupted seconds alone so far. */
+	aloneSeconds: number;
+}
+
 const TICK_MS = 1000 / TICK_RATE;
+/** Grace margin for "standing at" checks (zones, items). */
+const ZONE_MARGIN = PLAYER_RADIUS + 6;
 
 export class GameRoom extends Room<GameState> {
 	maxClients = MAX_PLAYERS;
@@ -28,13 +51,34 @@ export class GameRoom extends Room<GameState> {
 
 	/** Movement intent per session — transient, never synced. */
 	private intents = new Map<string, MoveIntent>();
+	/** Private objectives per session — never in synced state. */
+	private objectives = new Map<string, ObjectiveProgress>();
+	/** Who actually holds each scarce item — secret. */
+	private holders = new Map<string, string>();
+	/** Seconds each active task has been held. */
+	private taskHold = new Map<string, number>();
+	/** Seconds since the live phase began. */
+	private liveElapsed = 0;
 
 	onCreate() {
+		for (const item of ITEMS) {
+			this.state.items.set(item.id, new ItemState());
+		}
+
 		this.onMessage(MSG.move, (client, data: MovePayload) => {
 			const dx = Math.sign(Number(data?.dx) || 0);
 			const dy = Math.sign(Number(data?.dy) || 0);
 			this.intents.set(client.sessionId, { dx, dy });
 		});
+
+		this.onMessage(MSG.gameStart, (client) => this.handleGameStart(client));
+		this.onMessage(MSG.taskStart, (client, data: TaskStartPayload) =>
+			this.handleTaskStart(client, data)
+		);
+		this.onMessage(MSG.taskStop, (client) => this.stopTask(client.sessionId));
+		this.onMessage(MSG.itemPickup, (client, data: ItemPickupPayload) =>
+			this.handleItemPickup(client, data)
+		);
 
 		this.setSimulationInterval((dt) => this.tick(dt), TICK_MS);
 	}
@@ -53,10 +97,133 @@ export class GameRoom extends Room<GameState> {
 
 	onLeave(client: Client) {
 		this.intents.delete(client.sessionId);
+		this.taskHold.delete(client.sessionId);
 		this.state.players.delete(client.sessionId);
 	}
 
+	// ---- phase control (timers/meetings arrive in Phase 4) ----
+
+	private handleGameStart(client: Client) {
+		if (this.state.phase !== 'lobby') return;
+		if (this.state.players.size < MIN_PLAYERS_TO_START) return;
+		if (!this.isHost(client.sessionId)) return;
+		this.startLive();
+	}
+
+	private startLive() {
+		this.state.phase = 'live';
+		this.liveElapsed = 0;
+		this.state.tasksDone = 0;
+		this.state.tasksTotal = this.state.players.size;
+		this.holders.clear();
+		this.taskHold.clear();
+		this.state.items.forEach((item) => (item.taken = false));
+
+		const assignment = assignRound([...this.state.players.keys()]);
+
+		this.objectives.clear();
+		this.state.players.forEach((player, sessionId) => {
+			player.taskId = assignment.sharedTasks.get(sessionId) ?? '';
+			player.taskDone = false;
+			player.activeTaskId = '';
+			player.taskProgress = 0;
+
+			const objective = assignment.objectives.get(sessionId);
+			if (objective) {
+				this.objectives.set(sessionId, {
+					...objective,
+					complete: false,
+					exposed: false,
+					aloneSeconds: 0
+				});
+				const payload: ObjectiveAssignPayload = {
+					type: objective.type,
+					description: objective.description,
+					targetRoomId: objective.targetRoomId,
+					itemId: objective.itemId
+				};
+				this.clientBySession(sessionId)?.send(SRV.objectiveAssign, payload);
+			}
+		});
+
+		this.broadcastLog('LIVE PHASE BEGAN.');
+	}
+
+	// ---- shared tasks ----
+
+	private handleTaskStart(client: Client, data: TaskStartPayload) {
+		if (this.state.phase !== 'live') return;
+		const player = this.state.players.get(client.sessionId);
+		if (!player || player.taskDone) return;
+		if (!data?.taskId || data.taskId !== player.taskId) return;
+		if (!this.playerInTaskZone(player, data.taskId)) return;
+
+		player.activeTaskId = data.taskId;
+		player.taskProgress = 0;
+		this.taskHold.set(client.sessionId, 0);
+	}
+
+	private stopTask(sessionId: string) {
+		const player = this.state.players.get(sessionId);
+		if (!player) return;
+		player.activeTaskId = '';
+		player.taskProgress = 0;
+		this.taskHold.delete(sessionId);
+	}
+
+	private playerInTaskZone(player: Player, taskId: string): boolean {
+		const zone = TASK_ZONES.find((z) => z.id === taskId);
+		if (!zone) return false;
+		const expanded = {
+			x: zone.x - ZONE_MARGIN,
+			y: zone.y - ZONE_MARGIN,
+			w: zone.w + ZONE_MARGIN * 2,
+			h: zone.h + ZONE_MARGIN * 2
+		};
+		return rectContains(expanded, player.x, player.y);
+	}
+
+	// ---- scarce items ----
+
+	private handleItemPickup(client: Client, data: ItemPickupPayload) {
+		if (this.state.phase !== 'live') return;
+		const player = this.state.players.get(client.sessionId);
+		const def = ITEMS.find((i) => i.id === data?.itemId);
+		const item = def ? this.state.items.get(def.id) : undefined;
+		if (!player || !def || !item || item.taken) return;
+		if (Math.hypot(player.x - def.x, player.y - def.y) > ITEM_PICKUP_RANGE) return;
+
+		item.taken = true;
+		this.holders.set(def.id, client.sessionId);
+		this.broadcastLog(`${def.label} TAKEN.`, true);
+
+		const objective = this.objectives.get(client.sessionId);
+		if (objective && objective.type === 'scarcity' && objective.itemId === def.id) {
+			this.completeObjective(client.sessionId, objective);
+		}
+	}
+
+	private completeObjective(sessionId: string, objective: ObjectiveProgress) {
+		if (objective.complete) return;
+		objective.complete = true;
+		this.clientBySession(sessionId)?.send(SRV.objectiveComplete, { type: objective.type });
+	}
+
+	// ---- simulation ----
+
 	private tick(deltaMs: number) {
+		if (this.state.phase === 'meeting' || this.state.phase === 'results') return;
+
+		this.moveTick(deltaMs);
+
+		if (this.state.phase === 'live') {
+			this.liveElapsed += deltaMs / 1000;
+			this.taskTick(deltaMs);
+			this.spatialTick(deltaMs);
+		}
+	}
+
+	private moveTick(deltaMs: number) {
 		const step = (PLAYER_SPEED * deltaMs) / 1000;
 
 		this.state.players.forEach((player, sessionId) => {
@@ -79,6 +246,77 @@ export class GameRoom extends Room<GameState> {
 
 			player.zone = zoneAt(player.x, player.y) ?? 'corridor';
 		});
+	}
+
+	private taskTick(deltaMs: number) {
+		this.state.players.forEach((player, sessionId) => {
+			if (!player.activeTaskId) return;
+
+			if (player.taskDone || !this.playerInTaskZone(player, player.activeTaskId)) {
+				this.stopTask(sessionId);
+				return;
+			}
+
+			const held = (this.taskHold.get(sessionId) ?? 0) + deltaMs / 1000;
+			this.taskHold.set(sessionId, held);
+			player.taskProgress = Math.min(1, held / TASK_HOLD_SECONDS);
+
+			if (held >= TASK_HOLD_SECONDS) {
+				player.taskDone = true;
+				this.stopTask(sessionId);
+				this.state.tasksDone += 1;
+				this.broadcastLog(`TASK COMPLETE. ${this.state.tasksDone}/${this.state.tasksTotal}.`);
+				if (this.state.tasksDone >= this.state.tasksTotal) {
+					this.broadcastLog('ALL SHARED TASKS COMPLETE.');
+				}
+			}
+		});
+	}
+
+	private spatialTick(deltaMs: number) {
+		this.objectives.forEach((objective, sessionId) => {
+			if (objective.type !== 'spatial' || objective.complete) return;
+			const player = this.state.players.get(sessionId);
+			if (!player) return;
+
+			let occupants = 0;
+			this.state.players.forEach((p) => {
+				if (p.zone === objective.targetRoomId) occupants += 1;
+			});
+
+			const aloneInRoom = player.zone === objective.targetRoomId && occupants === 1;
+			if (aloneInRoom) {
+				objective.aloneSeconds += deltaMs / 1000;
+				if (objective.aloneSeconds >= SPATIAL_ALONE_SECONDS) {
+					this.completeObjective(sessionId, objective);
+				}
+			} else {
+				objective.aloneSeconds = 0;
+			}
+		});
+	}
+
+	// ---- helpers ----
+
+	private broadcastLog(text: string, toast = false) {
+		const payload: LogPayload = { t: Math.floor(this.liveElapsed), text, toast };
+		this.broadcast(SRV.log, payload);
+	}
+
+	private clientBySession(sessionId: string): Client | undefined {
+		return this.clients.find((c) => c.sessionId === sessionId);
+	}
+
+	private isHost(sessionId: string): boolean {
+		let hostId: string | undefined;
+		let lowestSeat = Number.POSITIVE_INFINITY;
+		this.state.players.forEach((player, sid) => {
+			if (player.seat < lowestSeat) {
+				lowestSeat = player.seat;
+				hostId = sid;
+			}
+		});
+		return hostId === sessionId;
 	}
 
 	private nextFreeSeat(): number {

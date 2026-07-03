@@ -1,5 +1,11 @@
 import { getStateCallbacks, type Room } from 'colyseus.js';
-import { MSG, type Phase } from '@two-truths/shared';
+import {
+	MSG,
+	SRV,
+	type LogPayload,
+	type ObjectiveAssignPayload,
+	type Phase
+} from '@two-truths/shared';
 import { joinGameRoom } from './client';
 
 export type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'error';
@@ -10,6 +16,11 @@ export interface PlayerView {
 	y: number;
 	name: string;
 	seat: number;
+	zone: string;
+	taskId: string;
+	taskDone: boolean;
+	activeTaskId: string;
+	taskProgress: number;
 }
 
 /** Shape of the synced server schema, mirrored structurally. */
@@ -18,6 +29,15 @@ interface ServerPlayer {
 	y: number;
 	name: string;
 	seat: number;
+	zone: string;
+	taskId: string;
+	taskDone: boolean;
+	activeTaskId: string;
+	taskProgress: number;
+}
+
+interface ServerItem {
+	taken: boolean;
 }
 
 /** Reactive mirror of the Colyseus room state. Mutated only in this module. */
@@ -26,7 +46,14 @@ export const game = $state({
 	error: '',
 	sessionId: '',
 	phase: 'lobby' as Phase,
-	players: {} as Record<string, PlayerView>
+	players: {} as Record<string, PlayerView>,
+	items: {} as Record<string, { taken: boolean }>,
+	tasksDone: 0,
+	tasksTotal: 0,
+	/** Private objective — delivered by direct message, never synced state. */
+	objective: null as ObjectiveAssignPayload | null,
+	objectiveComplete: false,
+	logs: [] as LogPayload[]
 });
 
 let room: Room | null = null;
@@ -56,10 +83,44 @@ export function disconnect(): void {
 	game.sessionId = '';
 	game.phase = 'lobby';
 	game.players = {};
+	game.items = {};
+	game.tasksDone = 0;
+	game.tasksTotal = 0;
+	game.objective = null;
+	game.objectiveComplete = false;
+	game.logs = [];
 }
 
 export function sendMove(dx: number, dy: number): void {
 	room?.send(MSG.move, { dx, dy });
+}
+
+export function sendGameStart(): void {
+	room?.send(MSG.gameStart);
+}
+
+export function sendTaskStart(taskId: string): void {
+	room?.send(MSG.taskStart, { taskId });
+}
+
+export function sendTaskStop(): void {
+	room?.send(MSG.taskStop);
+}
+
+export function sendItemPickup(itemId: string): void {
+	room?.send(MSG.itemPickup, { itemId });
+}
+
+function copyPlayer(target: PlayerView, source: ServerPlayer): void {
+	target.x = source.x;
+	target.y = source.y;
+	target.name = source.name;
+	target.seat = source.seat;
+	target.zone = source.zone;
+	target.taskId = source.taskId;
+	target.taskDone = source.taskDone;
+	target.activeTaskId = source.activeTaskId;
+	target.taskProgress = source.taskProgress;
 }
 
 function wireRoom(joined: Room): void {
@@ -67,21 +128,24 @@ function wireRoom(joined: Room): void {
 	const state = watch(joined.state);
 
 	state.players.onAdd((player: ServerPlayer, sessionId: string) => {
-		game.players[sessionId] = {
+		const view: PlayerView = {
 			sessionId,
-			x: player.x,
-			y: player.y,
-			name: player.name,
-			seat: player.seat
+			x: 0,
+			y: 0,
+			name: '',
+			seat: 0,
+			zone: 'corridor',
+			taskId: '',
+			taskDone: false,
+			activeTaskId: '',
+			taskProgress: 0
 		};
+		copyPlayer(view, player);
+		game.players[sessionId] = view;
 
 		watch(player).onChange(() => {
-			const view = game.players[sessionId];
-			if (!view) return;
-			view.x = player.x;
-			view.y = player.y;
-			view.name = player.name;
-			view.seat = player.seat;
+			const current = game.players[sessionId];
+			if (current) copyPlayer(current, player);
 		});
 	});
 
@@ -89,8 +153,36 @@ function wireRoom(joined: Room): void {
 		delete game.players[sessionId];
 	});
 
+	state.items.onAdd((item: ServerItem, itemId: string) => {
+		game.items[itemId] = { taken: item.taken };
+
+		watch(item).onChange(() => {
+			const current = game.items[itemId];
+			if (current) current.taken = item.taken;
+		});
+	});
+
 	state.listen('phase', (value: Phase) => {
 		game.phase = value;
+	});
+	state.listen('tasksDone', (value: number) => {
+		game.tasksDone = value;
+	});
+	state.listen('tasksTotal', (value: number) => {
+		game.tasksTotal = value;
+	});
+
+	joined.onMessage(SRV.objectiveAssign, (payload: ObjectiveAssignPayload) => {
+		game.objective = payload;
+		game.objectiveComplete = false;
+	});
+
+	joined.onMessage(SRV.objectiveComplete, () => {
+		game.objectiveComplete = true;
+	});
+
+	joined.onMessage(SRV.log, (payload: LogPayload) => {
+		game.logs.push(payload);
 	});
 
 	joined.onLeave(() => {

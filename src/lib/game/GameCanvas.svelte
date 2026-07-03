@@ -1,8 +1,23 @@
 <script lang="ts">
 	import { Application, Container, Graphics, Text, type Ticker } from 'pixi.js';
-	import { PLAYER_RADIUS, WORLD, seatColor, seatShape } from '@two-truths/shared';
-	import { game, sendMove, type PlayerView } from './state.svelte';
-	import { buildMapLayer } from './drawMap';
+	import {
+		ITEMS,
+		ITEM_PICKUP_RANGE,
+		PLAYER_RADIUS,
+		TASK_ZONES,
+		WORLD,
+		seatColor,
+		seatShape
+	} from '@two-truths/shared';
+	import {
+		game,
+		sendItemPickup,
+		sendMove,
+		sendTaskStart,
+		sendTaskStop,
+		type PlayerView
+	} from './state.svelte';
+	import { buildMapLayer, dashedPolygon } from './drawMap';
 	import { MONO, PALETTE } from './palette';
 
 	interface PlayerSprite {
@@ -43,12 +58,38 @@
 		}
 	}
 
+	function tryInteract() {
+		const me = game.players[game.sessionId];
+		if (!me || game.phase !== 'live') return;
+
+		for (const def of ITEMS) {
+			const state = game.items[def.id];
+			if (state && !state.taken && Math.hypot(me.x - def.x, me.y - def.y) <= ITEM_PICKUP_RANGE) {
+				sendItemPickup(def.id);
+				return;
+			}
+		}
+
+		if (me.activeTaskId) {
+			sendTaskStop();
+			return;
+		}
+		if (me.taskId && !me.taskDone) sendTaskStart(me.taskId);
+	}
+
 	function onKeydown(event: KeyboardEvent) {
-		const dir = KEY_DIRS[event.key];
-		if (!dir || event.repeat) return;
 		if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
 			return;
 		}
+
+		if ((event.key === 'e' || event.key === 'E' || event.key === ' ') && !event.repeat) {
+			event.preventDefault();
+			tryInteract();
+			return;
+		}
+
+		const dir = KEY_DIRS[event.key];
+		if (!dir || event.repeat) return;
 		event.preventDefault();
 		pressed.add(dir);
 		updateIntent();
@@ -107,14 +148,58 @@
 		return { root, label };
 	}
 
+	/** Scarce item marker: yellow square rotated 45°; dashed outline once taken. */
+	function drawItem(g: Graphics, x: number, y: number, taken: boolean) {
+		g.clear();
+		const d = 11;
+		const points = [
+			{ x: x, y: y - d },
+			{ x: x + d, y: y },
+			{ x: x, y: y + d },
+			{ x: x - d, y: y }
+		];
+		if (taken) {
+			dashedPolygon(g, points, { dash: 5, gap: 4 });
+		} else {
+			g.poly(points.flatMap((p) => [p.x, p.y]))
+				.fill(PALETTE.yellow)
+				.stroke({ width: 2, color: PALETTE.ink });
+		}
+	}
+
 	function pixiCanvas(host: HTMLElement) {
 		let app: Application | undefined;
 		let destroyed = false;
 		const sprites = new Map<string, PlayerSprite>();
 		const playerLayer = new Container();
+		const progressLayer = new Graphics();
+		const itemSprites = new Map<string, { g: Graphics; taken: boolean }>();
 
 		const tick = (ticker: Ticker) => {
 			if (!app) return;
+
+			// scarce items: redraw only when their public taken flag flips
+			for (const def of ITEMS) {
+				const taken = game.items[def.id]?.taken ?? false;
+				const sprite = itemSprites.get(def.id);
+				if (sprite && sprite.taken !== taken) {
+					drawItem(sprite.g, def.x, def.y, taken);
+					sprite.taken = taken;
+				}
+			}
+
+			// public hold-to-complete progress bars above task zones
+			progressLayer.clear();
+			for (const player of Object.values(game.players)) {
+				if (!player.activeTaskId || player.taskProgress <= 0) continue;
+				const zone = TASK_ZONES.find((z) => z.id === player.activeTaskId);
+				if (!zone) continue;
+				progressLayer
+					.rect(zone.x, zone.y - 16, zone.w * player.taskProgress, 10)
+					.fill(seatColor(player.seat))
+					.rect(zone.x, zone.y - 16, zone.w, 10)
+					.stroke({ width: 2, color: PALETTE.ink });
+			}
 
 			for (const [id, sprite] of sprites) {
 				if (!game.players[id]) {
@@ -160,6 +245,14 @@
 			app.canvas.style.height = 'auto';
 			host.appendChild(app.canvas);
 			app.stage.addChild(buildMapLayer());
+			for (const def of ITEMS) {
+				const g = new Graphics();
+				const taken = game.items[def.id]?.taken ?? false;
+				drawItem(g, def.x, def.y, taken);
+				itemSprites.set(def.id, { g, taken });
+				app.stage.addChild(g);
+			}
+			app.stage.addChild(progressLayer);
 			app.stage.addChild(playerLayer);
 			app.ticker.add(tick);
 		})();

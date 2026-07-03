@@ -37,11 +37,11 @@ Companion to the [design doc](./two-truths-design-doc.md) and [tech stack doc](.
 
 ## Phase 3 — Tasks & objectives (the design heart)
 
-- [ ] Shared tasks: task zones on the map, hold-to-complete interaction, public task-list progress in synced state
-- [ ] Private objective pool: Scarcity (A) and Spatial (B) types with conflict-aware assignment (e.g. two players secretly need the same item; one player's task routes through another's exclusivity room)
-- [ ] Deliver objectives via private `client.send()` — never in shared synced state
-- [ ] Scarce items: world placement, pickup interaction, public anonymous "taken" flag, completion detection
-- [ ] Spatial objectives: server tracks N uninterrupted seconds alone in the target room
+- [x] Shared tasks: task zones on the map, hold-to-complete interaction, public task-list progress in synced state
+- [x] Private objective pool: Scarcity (A) and Spatial (B) types with conflict-aware assignment (e.g. two players secretly need the same item; one player's task routes through another's exclusivity room)
+- [x] Deliver objectives via private `client.send()` — never in shared synced state
+- [x] Scarce items: world placement, pickup interaction, public anonymous "taken" flag, completion detection
+- [x] Spatial objectives: server tracks N uninterrupted seconds alone in the target room
 
 ## Phase 4 — Game flow & signals
 

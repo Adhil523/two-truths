@@ -9,9 +9,23 @@ export class Player extends Schema {
 	@type('number') seat = 0;
 	/** Room the player currently occupies ('corridor' between rooms). */
 	@type('string') zone = 'corridor';
+	/** This player's assigned shared task zone (public by design). */
+	@type('string') taskId = '';
+	@type('boolean') taskDone = false;
+	/** Task zone currently being held — drives the public progress bar. */
+	@type('string') activeTaskId = '';
+	@type('number') taskProgress = 0;
+}
+
+/** Public, anonymous item state: the world knows it's taken, not by whom. */
+export class ItemState extends Schema {
+	@type('boolean') taken = false;
 }
 
 export class GameState extends Schema {
 	@type({ map: Player }) players = new MapSchema<Player>();
 	@type('string') phase: Phase = 'lobby';
+	@type('number') tasksDone = 0;
+	@type('number') tasksTotal = 0;
+	@type({ map: ItemState }) items = new MapSchema<ItemState>();
 }
