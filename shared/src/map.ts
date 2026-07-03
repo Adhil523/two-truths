@@ -64,7 +64,9 @@ export const TASK_ZONES: TaskZoneDef[] = [
 ];
 
 /** Scarce items: exactly one copy exists in the world. */
-export const ITEMS: ItemDef[] = [{ id: 'keycard', label: 'KEYCARD', roomId: 'security', x: 230, y: 170 }];
+export const ITEMS: ItemDef[] = [
+	{ id: 'keycard', label: 'KEYCARD', roomId: 'security', x: 230, y: 170 }
+];
 
 /** Corridor spawn points by seat (join order). */
 export const SPAWNS: { x: number; y: number }[] = [

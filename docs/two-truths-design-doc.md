@@ -1,19 +1,20 @@
 # Two Truths — Game Design Doc (v0.1)
 
 ## One-line pitch
-A real-time multiplayer social deduction game with no impostor. Every player has a small, private, selfish objective that quietly conflicts with someone else's — deduction is about spotting *patterns*, not hunting one liar.
+
+A real-time multiplayer social deduction game with no impostor. Every player has a small, private, selfish objective that quietly conflicts with someone else's — deduction is about spotting _patterns_, not hunting one liar.
 
 ---
 
 ## Why this is different from Among Us
 
-| Among Us | Two Truths |
-|---|---|
-| 1–3 impostors vs. crew | Everyone has a private goal; no fixed "bad guy" |
-| Kill/sabotage as the threat | No elimination — social/resource friction is the threat |
-| Deduction = find the liar | Deduction = find the *pattern* across many small motives |
-| Meetings are witch hunts | Meetings are closer to negotiation |
-| Late game collapses into "gang up on one player" | No single target exists to gang up on |
+| Among Us                                         | Two Truths                                               |
+| ------------------------------------------------ | -------------------------------------------------------- |
+| 1–3 impostors vs. crew                           | Everyone has a private goal; no fixed "bad guy"          |
+| Kill/sabotage as the threat                      | No elimination — social/resource friction is the threat  |
+| Deduction = find the liar                        | Deduction = find the _pattern_ across many small motives |
+| Meetings are witch hunts                         | Meetings are closer to negotiation                       |
+| Late game collapses into "gang up on one player" | No single target exists to gang up on                    |
 
 ---
 
@@ -26,7 +27,7 @@ A real-time multiplayer social deduction game with no impostor. Every player has
 2. **Live Phase** (2–4 min, real-time, freely explore + act)
    - Players move around the map, perform shared tasks, and quietly attempt their private objective.
    - Objectives require specific conditions: a location, a timing window, an item, or being alone/unobserved.
-   - The environment logs light traces of activity (see "Signal Design" below) so private objectives are never *perfectly* invisible — there's always a faint tell.
+   - The environment logs light traces of activity (see "Signal Design" below) so private objectives are never _perfectly_ invisible — there's always a faint tell.
 
 3. **Meeting Phase** (60–90 sec, triggered by any player or a timer)
    - No "report body" — meetings are called voluntarily, e.g. "I want to talk about the storage room."
@@ -43,23 +44,31 @@ A real-time multiplayer social deduction game with no impostor. Every player has
 
 ## Objective Types (the actual design heart of the game)
 
-Objectives need built-in *conflict* so players' interests collide without anyone being a "traitor." Four categories:
+Objectives need built-in _conflict_ so players' interests collide without anyone being a "traitor." Four categories:
 
 ### A. Scarcity objectives
+
 Only one copy of an item/resource exists, but two+ players privately need it.
-> *"Take the keycard from the security room before the round ends."* — given to two players simultaneously, unknown to each other.
+
+> _"Take the keycard from the security room before the round ends."_ — given to two players simultaneously, unknown to each other.
 
 ### B. Spatial exclusivity
+
 A player needs to be alone in a specific room during a specific window — but someone else's task routes them through that same room.
-> *"Spend 15 uninterrupted seconds in the Records Room."*
+
+> _"Spend 15 uninterrupted seconds in the Records Room."_
 
 ### C. Timing exclusivity
-A player needs to *not* be seen doing their shared task at a specific moment (because it overlaps with someone else's private moment).
-> *"Be anywhere but the Engine Room between minute 2 and minute 3."*
+
+A player needs to _not_ be seen doing their shared task at a specific moment (because it overlaps with someone else's private moment).
+
+> _"Be anywhere but the Engine Room between minute 2 and minute 3."_
 
 ### D. Information objectives
+
 A player needs to overhear or witness a specific interaction — meaning someone else's private business becomes another player's target.
-> *"Find out who visited the Vault this round."*
+
+> _"Find out who visited the Vault this round."_
 
 Objectives are drawn from a shared pool per-match so no two players guess the full deck. Design goal: **every player is, to someone else, mildly obstructive or suspicious — without anyone doing anything "wrong."**
 
@@ -81,7 +90,7 @@ The design intent: **information is always public enough to start a conversation
 
 Since there's no impostor to eject, voting needs a different payoff. Proposal:
 
-- A vote targets a **claim**, not a player: e.g. "I think someone completed a private objective in the Records Room." Players vote *true/false* on the claim.
+- A vote targets a **claim**, not a player: e.g. "I think someone completed a private objective in the Records Room." Players vote _true/false_ on the claim.
 - If the group guesses correctly (majority vote matches reality), the responsible player's objective is **exposed** (they lose objective points but the group gains insight/trust currency).
 - If the group guesses wrong, the accuser loses standing (a soft currency that affects future vote weight or end-game bonus) — this discourages wild, baseless accusations, which is a known Among Us late-game failure mode.
 
@@ -110,7 +119,9 @@ To keep this buildable solo/small team, cut hard for v0.1:
 - Text chat is enough for a first playtest; skip voice entirely
 
 ### Networking notes
+
 This is good news for a first build: nothing here needs physics sync or twitch-reflex latency. You need:
+
 - Authoritative server holding: player positions (coarse, tick-based), item/room state, objective assignments (secret per player), vote state
 - Client sends: movement intent, task-interaction events, vote submissions
 - Server broadcasts: public log events, vote results, phase transitions
@@ -118,16 +129,18 @@ This is good news for a first build: nothing here needs physics sync or twitch-r
 This is architecturally close to a turn-based game with a real-time positioning layer bolted on — much closer to **Pulse** or **Echo** from earlier in terms of netcode complexity than to a physics-heavy game. A basic WebSocket server (Node + a simple room/tick loop) or a Godot high-level multiplayer API setup would both be reasonable starting points.
 
 ### Suggested build order
+
 1. Static map + player movement (no networking) — validate room layout and objective pacing solo
 2. Add objective assignment + local "fake" 4-bot test to check if conflicts actually create interesting friction
 3. Add networking for 4 real players, coarse position sync
 4. Add public log system (Room X had N visitors)
 5. Add meeting/vote phase
-6. Playtest with real people — this is the point where the *real* design work starts, since objective balance can't be fully judged solo
+6. Playtest with real people — this is the point where the _real_ design work starts, since objective balance can't be fully judged solo
 
 ---
 
 ## Open design questions to resolve via playtesting
+
 - How many private objectives can a player realistically track without it feeling like homework?
 - Does removing elimination reduce tension too much, or is the scarcity/exposure mechanic enough to replace it?
 - Should objectives be zero-sum (only one winner) or partial (multiple people can "sort of" succeed)?

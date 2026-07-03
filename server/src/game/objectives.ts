@@ -44,7 +44,10 @@ function titleCase(label: string): string {
  *   another player's shared-task room (never their own), so foot traffic
  *   is routed straight through their exclusivity window.
  */
-export function assignRound(sessionIds: string[], rng: () => number = Math.random): RoundAssignment {
+export function assignRound(
+	sessionIds: string[],
+	rng: () => number = Math.random
+): RoundAssignment {
 	const order = shuffle(sessionIds, rng);
 	const zones = shuffle(TASK_ZONES, rng).slice(0, order.length);
 
@@ -81,7 +84,8 @@ export function assignRound(sessionIds: string[], rng: () => number = Math.rando
 			.filter((room): room is RoomId => room !== undefined)
 			.filter((room) => room !== ownRoom && !claimed.has(room));
 
-		const target = candidates[0] ?? zones.map((z) => z.roomId).find((r) => r !== ownRoom && !claimed.has(r));
+		const target =
+			candidates[0] ?? zones.map((z) => z.roomId).find((r) => r !== ownRoom && !claimed.has(r));
 		if (!target) continue;
 
 		claimed.add(target);

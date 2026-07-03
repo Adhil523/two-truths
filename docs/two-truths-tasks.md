@@ -15,7 +15,7 @@ Companion to the [design doc](./two-truths-design-doc.md) and [tech stack doc](.
 
 ## Phase 0 — Workspace & scaffolding
 
-- [x] Convert repo to a pnpm multi-package workspace (`packages: [server, shared]`) *(workspace.yaml updated; `shared/package.json` stubbed)*
+- [x] Convert repo to a pnpm multi-package workspace (`packages: [server, shared]`) _(workspace.yaml updated; `shared/package.json` stubbed)_
 - [x] Scaffold `server/` Colyseus package: `colyseus`, `@colyseus/schema`, tsconfig (legacy decorators), `tsx watch` dev script
 - [x] Create `shared/` package contents: map layout constants (5–6 rooms + corridors), message type definitions, phase/objective enums
 - [x] Install client deps: `colyseus.js`, `pixi.js`
@@ -27,7 +27,7 @@ Companion to the [design doc](./two-truths-design-doc.md) and [tech stack doc](.
 - [x] Server: `GameState` schema (players map with x/y/name/color, `phase` string) + `GameRoom` (join/leave/move handlers, maxClients 4) + entry point on `:2567`
 - [x] Client: thin `colyseus.js` wrapper, `/game` route with `ssr = false`
 - [x] Client: `GameCanvas.svelte` — PixiJS init/teardown, render synced players, keyboard movement intent
-- [ ] **Milestone check**: two browser tabs each see the other's dot move in real time
+- [x] **Milestone check**: two browser tabs each see the other's dot move in real time _(proven by the Phase 6 Playwright e2e)_
 
 ## Phase 2 — Map & authoritative movement
 
@@ -60,7 +60,7 @@ Companion to the [design doc](./two-truths-design-doc.md) and [tech stack doc](.
 
 - [x] Results screen: reveal all private objectives; show shared / personal / social outcomes per player
 - [x] Playwright e2e smoke test: two browser contexts join one room and observe each other's movement
-- [ ] Final pass: `pnpm lint`, `svelte-check`, format, README updated with run instructions
+- [x] Final pass: `pnpm lint`, `svelte-check`, format, README updated with run instructions
 
 ---
 

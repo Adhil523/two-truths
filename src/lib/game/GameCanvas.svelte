@@ -44,6 +44,8 @@
 		D: 'right'
 	};
 
+	// Keyboard-handler internal — nothing renders from it, reactivity would be waste.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const pressed = new Set<Dir>();
 	let lastDx = 0;
 	let lastDy = 0;
@@ -170,9 +172,12 @@
 	function pixiCanvas(host: HTMLElement) {
 		let app: Application | undefined;
 		let destroyed = false;
+		// Pixi ticker internals — read imperatively per frame, never by templates.
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const sprites = new Map<string, PlayerSprite>();
 		const playerLayer = new Container();
 		const progressLayer = new Graphics();
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const itemSprites = new Map<string, { g: Graphics; taken: boolean }>();
 
 		const tick = (ticker: Ticker) => {

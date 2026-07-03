@@ -5,9 +5,7 @@
 	import { game, sendGameStart } from './state.svelte';
 
 	const players = $derived(Object.values(game.players).sort((a, b) => a.seat - b.seat));
-	const isHost = $derived(
-		players.length > 0 && players[0].sessionId === game.sessionId
-	);
+	const isHost = $derived(players.length > 0 && players[0].sessionId === game.sessionId);
 	const canStart = $derived(players.length >= MIN_PLAYERS_TO_START);
 </script>
 

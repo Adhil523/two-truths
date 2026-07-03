@@ -5,23 +5,23 @@ Design system for all client UI (SvelteKit + Tailwind v4) and canvas rendering (
 **Direction: Bauhaus-geometric identity, neo-brutalist execution.**
 Players are flat geometric primitives in a constrained primary palette — the same visual language the game's trace/silhouette mechanic uses. UI chrome is chunky, flat, high-contrast: ink borders, hard offset shadows, zero gradients. System output (logs, votes, notices) is monospace, giving a light surveillance-dossier flavor without theming the whole UI as a spy game.
 
-**The one-line test for any new UI:** *flat, outlined, geometric, terse.* If an element has a gradient, a blurred shadow, a rounded-xl corner, or chatty copy — it's off-system.
+**The one-line test for any new UI:** _flat, outlined, geometric, terse._ If an element has a gradient, a blurred shadow, a rounded-xl corner, or chatty copy — it's off-system.
 
 ---
 
 ## 1. Color tokens
 
-| Token | Hex | Use |
-|---|---|---|
-| `paper` | `#F4EFE6` | App + canvas background (warm off-white) |
-| `surface` | `#FBF8F1` | Cards, panels, map room floors |
-| `ink` | `#17171B` | All text, all borders, all shadows |
-| `ink-muted` | `#5A564E` | Secondary text, timestamps, room labels |
-| `line` | `#D8D0C0` | Hairline dividers only (never component borders) |
-| `player-red` | `#D93025` | Player 1 · also danger/exposed/FALSE |
-| `player-blue` | `#2454CC` | Player 2 · also focus rings/links |
-| `player-yellow` | `#E5A50A` | Player 3 · also warnings/scarce-item highlights |
-| `player-teal` | `#0E7C7B` | Player 4 · also success/TRUE |
+| Token           | Hex       | Use                                              |
+| --------------- | --------- | ------------------------------------------------ |
+| `paper`         | `#F4EFE6` | App + canvas background (warm off-white)         |
+| `surface`       | `#FBF8F1` | Cards, panels, map room floors                   |
+| `ink`           | `#17171B` | All text, all borders, all shadows               |
+| `ink-muted`     | `#5A564E` | Secondary text, timestamps, room labels          |
+| `line`          | `#D8D0C0` | Hairline dividers only (never component borders) |
+| `player-red`    | `#D93025` | Player 1 · also danger/exposed/FALSE             |
+| `player-blue`   | `#2454CC` | Player 2 · also focus rings/links                |
+| `player-yellow` | `#E5A50A` | Player 3 · also warnings/scarce-item highlights  |
+| `player-teal`   | `#0E7C7B` | Player 4 · also success/TRUE                     |
 
 Rules:
 
@@ -63,14 +63,14 @@ Add to `src/routes/layout.css` (tokens become `bg-paper`, `text-ink`, `shadow-br
 
 Two families, self-hosted via fontsource (`pnpm add @fontsource/space-grotesk @fontsource/ibm-plex-mono`, import weights in `layout.css`). No other fonts, no italics.
 
-| Role | Font | Size/weight | Notes |
-|---|---|---|---|
-| Display (phase banners, results verdict) | Space Grotesk | 40–48px / 700 | Uppercase, tracking-tight |
-| H1 (screen titles) | Space Grotesk | 32px / 700 | Sentence case |
-| H2 (panel headers) | Space Grotesk | 20px / 700 | Uppercase, tracking-wide, 14–16px is fine too |
-| Body / buttons / labels | Space Grotesk | 16px / 500 | |
-| Small / meta | Space Grotesk | 14px / 500 | `ink-muted` |
-| System output (logs, notices, timer) | IBM Plex Mono | 13–14px / 400–600 | See voice rules §7 |
+| Role                                     | Font          | Size/weight       | Notes                                         |
+| ---------------------------------------- | ------------- | ----------------- | --------------------------------------------- |
+| Display (phase banners, results verdict) | Space Grotesk | 40–48px / 700     | Uppercase, tracking-tight                     |
+| H1 (screen titles)                       | Space Grotesk | 32px / 700        | Sentence case                                 |
+| H2 (panel headers)                       | Space Grotesk | 20px / 700        | Uppercase, tracking-wide, 14–16px is fine too |
+| Body / buttons / labels                  | Space Grotesk | 16px / 500        |                                               |
+| Small / meta                             | Space Grotesk | 14px / 500        | `ink-muted`                                   |
+| System output (logs, notices, timer)     | IBM Plex Mono | 13–14px / 400–600 | See voice rules §7                            |
 
 ---
 
@@ -84,12 +84,12 @@ Two families, self-hosted via fontsource (`pnpm add @fontsource/space-grotesk @f
 
 ### Interaction states (all pointer targets)
 
-| State | Treatment |
-|---|---|
-| Hover | `translate(-2px, -2px)` + shadow grows one step (4px → 6px) |
-| Active/pressed | `translate(2px, 2px)` + shadow shrinks to 0 (element "lands") |
-| Focus-visible | `2px solid player-blue` outline, `outline-offset: 2px` — never remove |
-| Disabled | 45% opacity, no shadow, no translate |
+| State          | Treatment                                                             |
+| -------------- | --------------------------------------------------------------------- |
+| Hover          | `translate(-2px, -2px)` + shadow grows one step (4px → 6px)           |
+| Active/pressed | `translate(2px, 2px)` + shadow shrinks to 0 (element "lands")         |
+| Focus-visible  | `2px solid player-blue` outline, `outline-offset: 2px` — never remove |
+| Disabled       | 45% opacity, no shadow, no translate                                  |
 
 Transitions: `transform 120ms ease-out, box-shadow 120ms ease-out`. Nothing else animates on hover.
 

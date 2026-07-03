@@ -123,7 +123,7 @@ Write throwaway `.mjs` scripts at repo root (so `colyseus.js` resolves), run, de
 - Tailwind v4: tokens in `@theme` become classes (`bg-paper`, `shadow-brutal`). IDE flags non-canonical classes — prefer `max-w-180` over `max-w-[720px]`, `duration-120` over `duration-[120ms]`.
 - A `[impeccable]` design hook scans written Svelte/CSS files — keep to the style guide and it stays quiet.
 - Autofixer notes: it will suggest `SvelteSet`/`SvelteMap` for the intentionally non-reactive Set/Map in GameCanvas (event-handler/ticker internals) — that's been consciously declined; don't "fix" it. Timer-based `$state` writes inside `$effect` in ToastHost/PhaseBanner are the sanctioned time-dwell exception. `<a href>` must use `resolve()` from `$app/paths`.
-- `.env` is blocked from reading (credential policy) — variable *names* via `grep -oE '^[A-Z_]+' .env` if ever needed. Don't print values.
+- `.env` is blocked from reading (credential policy) — variable _names_ via `grep -oE '^[A-Z_]+' .env` if ever needed. Don't print values.
 - The lobby "host" = lowest seat; `MIN_PLAYERS_TO_START = 2` (design says 4 players, relaxed for testing).
 
 ## Deploy notes (untouched, post-MVP)
