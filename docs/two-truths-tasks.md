@@ -15,12 +15,12 @@ Companion to the [design doc](./two-truths-design-doc.md) and [tech stack doc](.
 
 ## Phase 0 — Workspace & scaffolding
 
-- [ ] Convert repo to a pnpm multi-package workspace (`packages: [server, shared]`) *(workspace.yaml updated; `shared/package.json` stubbed)*
-- [ ] Scaffold `server/` Colyseus package: `colyseus`, `@colyseus/schema`, tsconfig (legacy decorators), `tsx watch` dev script
-- [ ] Create `shared/` package contents: map layout constants (5–6 rooms + corridors), message type definitions, phase/objective enums
-- [ ] Install client deps: `colyseus.js`, `pixi.js`
-- [ ] Add root scripts to run game server + SvelteKit dev server together
-- [ ] Verify the app boots with no reachable database (guest flow only, auth dormant)
+- [x] Convert repo to a pnpm multi-package workspace (`packages: [server, shared]`) *(workspace.yaml updated; `shared/package.json` stubbed)*
+- [x] Scaffold `server/` Colyseus package: `colyseus`, `@colyseus/schema`, tsconfig (legacy decorators), `tsx watch` dev script
+- [x] Create `shared/` package contents: map layout constants (5–6 rooms + corridors), message type definitions, phase/objective enums
+- [x] Install client deps: `colyseus.js`, `pixi.js`
+- [x] Add root scripts to run game server + SvelteKit dev server together
+- [x] Verify the app boots with no reachable database (guest flow only, auth dormant)
 
 ## Phase 1 — Moving-dot milestone (networking proven)
 
