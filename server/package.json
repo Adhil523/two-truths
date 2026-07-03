@@ -1,0 +1,21 @@
+{
+	"name": "@two-truths/server",
+	"private": true,
+	"version": "0.0.1",
+	"type": "module",
+	"scripts": {
+		"dev": "tsx watch src/index.ts",
+		"start": "tsx src/index.ts",
+		"check": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@colyseus/schema": "^3.0.0",
+		"@two-truths/shared": "workspace:*",
+		"colyseus": "^0.16.0"
+	},
+	"devDependencies": {
+		"@types/node": "^24",
+		"tsx": "^4.20.0",
+		"typescript": "^6.0.3"
+	}
+}
