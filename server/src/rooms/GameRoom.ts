@@ -3,10 +3,12 @@ import {
 	ITEMS,
 	ITEM_PICKUP_RANGE,
 	LIVE_SECONDS,
+	MAX_CHAT_LENGTH,
 	MAX_PLAYERS,
 	MEETING_SECONDS,
 	MIN_PLAYERS_TO_START,
 	MSG,
+	ROOM_IDS,
 	PLAYER_RADIUS,
 	PLAYER_SPEED,
 	SPATIAL_ALONE_SECONDS,
@@ -19,13 +21,19 @@ import {
 	rectContains,
 	roomLabel,
 	zoneAt,
+	type ChatBroadcastPayload,
+	type ChatPayload,
+	type ClaimSubmitPayload,
 	type ItemPickupPayload,
 	type LogPayload,
 	type MovePayload,
 	type ObjectiveAssignPayload,
 	type PlayerResult,
 	type ResultsPayload,
+	type RoomId,
 	type TaskStartPayload,
+	type VotePayload,
+	type VoteResultPayload,
 	type ZoneId
 } from '@two-truths/shared';
 import { GameState, ItemState, Player } from '../schema/GameState';
@@ -81,6 +89,13 @@ export class GameRoom extends Room<GameState> {
 	private phaseRemaining = 0;
 	/** Distinct players seen per room during the live phase. */
 	private visitors = new Map<ZoneId, Set<string>>();
+	/** This meeting's claim — one per meeting, first submission stands. */
+	private claim: { roomId: RoomId } | null = null;
+	/** TRUE/FALSE votes on the claim — values never synced, only the count. */
+	private votes = new Map<string, boolean>();
+	private voteResolved = false;
+	/** vote === reality, recorded at resolution for the results screen. */
+	private voteCorrect = new Map<string, boolean>();
 
 	private liveSeconds = LIVE_SECONDS;
 	private meetingSeconds = MEETING_SECONDS;
@@ -107,6 +122,11 @@ export class GameRoom extends Room<GameState> {
 		this.onMessage(MSG.itemPickup, (client, data: ItemPickupPayload) =>
 			this.handleItemPickup(client, data)
 		);
+		this.onMessage(MSG.chat, (client, data: ChatPayload) => this.handleChat(client, data));
+		this.onMessage(MSG.claimSubmit, (client, data: ClaimSubmitPayload) =>
+			this.handleClaimSubmit(client, data)
+		);
+		this.onMessage(MSG.vote, (client, data: VotePayload) => this.handleVote(client, data));
 
 		this.setSimulationInterval((dt) => this.tick(dt), TICK_MS);
 	}
@@ -127,6 +147,15 @@ export class GameRoom extends Room<GameState> {
 		this.intents.delete(client.sessionId);
 		this.taskHold.delete(client.sessionId);
 		this.state.players.delete(client.sessionId);
+		// Cast votes stay counted; a leaver just no longer blocks resolution.
+		if (
+			this.state.phase === 'meeting' &&
+			this.claim &&
+			!this.voteResolved &&
+			this.allPresentVoted()
+		) {
+			this.resolveVote();
+		}
 	}
 
 	// ---- phase control (timers/meetings arrive in Phase 4) ----
@@ -193,8 +222,124 @@ export class GameRoom extends Room<GameState> {
 		this.state.phase = 'meeting';
 		this.phaseRemaining = this.meetingSeconds;
 		this.state.timeLeft = this.meetingSeconds;
+		this.claim = null;
+		this.votes.clear();
+		this.voteResolved = false;
+		this.voteCorrect.clear();
+		this.state.claimRoomId = '';
+		this.state.votesCast = 0;
 		this.broadcastLog(announcement, true);
 		this.publishVisitorLog();
+	}
+
+	// ---- meeting: chat, claim, vote ----
+
+	private handleChat(client: Client, data: ChatPayload) {
+		if (this.state.phase !== 'meeting') return;
+		const player = this.state.players.get(client.sessionId);
+		if (!player) return;
+		const text = String(data?.text ?? '')
+			.trim()
+			.slice(0, MAX_CHAT_LENGTH);
+		if (!text) return;
+
+		const payload: ChatBroadcastPayload = {
+			sessionId: client.sessionId,
+			name: player.name,
+			seat: player.seat,
+			text
+		};
+		this.broadcast(SRV.chat, payload);
+	}
+
+	private handleClaimSubmit(client: Client, data: ClaimSubmitPayload) {
+		if (this.state.phase !== 'meeting') return;
+		if (this.claim) return; // first claim stands
+		if (!this.state.players.has(client.sessionId)) return;
+		const roomId = ROOM_IDS.find((id) => id === data?.roomId);
+		if (!roomId) return;
+
+		this.claim = { roomId };
+		this.state.claimRoomId = roomId;
+		this.broadcastLog(`CLAIM RAISED: ${roomLabel(roomId)}.`, true);
+	}
+
+	private handleVote(client: Client, data: VotePayload) {
+		if (this.state.phase !== 'meeting' || !this.claim || this.voteResolved) return;
+		if (!this.state.players.has(client.sessionId)) return;
+		if (this.votes.has(client.sessionId)) return;
+
+		this.votes.set(client.sessionId, Boolean(data?.value));
+		this.state.votesCast = this.votes.size;
+		if (this.allPresentVoted()) this.resolveVote();
+	}
+
+	private allPresentVoted(): boolean {
+		let all = this.state.players.size > 0;
+		this.state.players.forEach((_player, sessionId) => {
+			if (!this.votes.has(sessionId)) all = false;
+		});
+		return all;
+	}
+
+	/** Majority vs reality — a correct TRUE majority exposes the matching objective. */
+	private resolveVote() {
+		const claim = this.claim;
+		if (!claim || this.voteResolved) return;
+		this.voteResolved = true;
+
+		let trueVotes = 0;
+		this.votes.forEach((value) => {
+			if (value) trueVotes += 1;
+		});
+		const falseVotes = this.votes.size - trueVotes;
+
+		let culpritId: string | undefined;
+		this.objectives.forEach((objective, sessionId) => {
+			if (!culpritId && objective.complete && objective.targetRoomId === claim.roomId) {
+				culpritId = sessionId;
+			}
+		});
+		const claimIsTrue = culpritId !== undefined;
+
+		const majoritySaysTrue = trueVotes > falseVotes;
+		const majoritySaysFalse = falseVotes > trueVotes;
+		const majorityCorrect = claimIsTrue ? majoritySaysTrue : majoritySaysFalse;
+
+		this.votes.forEach((value, sessionId) => {
+			this.voteCorrect.set(sessionId, value === claimIsTrue);
+		});
+
+		const payload: VoteResultPayload = {
+			roomId: claim.roomId,
+			trueVotes,
+			falseVotes,
+			claimIsTrue,
+			majorityCorrect
+		};
+
+		if (majoritySaysTrue && claimIsTrue && culpritId) {
+			const objective = this.objectives.get(culpritId);
+			const player = this.state.players.get(culpritId);
+			if (objective && player) {
+				objective.exposed = true;
+				payload.exposed = {
+					name: player.name,
+					seat: player.seat,
+					description: objective.description
+				};
+			}
+		}
+
+		this.broadcast(SRV.voteResult, payload);
+		this.broadcastLog(`VOTE: TRUE ${trueVotes} — FALSE ${falseVotes}.`);
+		if (trueVotes === falseVotes) {
+			this.broadcastLog('VOTE TIED. NO VERDICT.');
+		} else if (payload.exposed) {
+			this.broadcastLog('MAJORITY CORRECT. AN OBJECTIVE WAS EXPOSED.', true);
+		} else {
+			this.broadcastLog(majorityCorrect ? 'MAJORITY CORRECT.' : 'MAJORITY WRONG.');
+		}
 	}
 
 	/** "Room X had N visitors" — public, anonymous, a talking point not a verdict. */
@@ -207,6 +352,8 @@ export class GameRoom extends Room<GameState> {
 	}
 
 	private startResults() {
+		// Meeting ended with votes still open — resolve with whatever came in.
+		if (this.claim && !this.voteResolved) this.resolveVote();
 		this.state.phase = 'results';
 		this.state.timeLeft = 0;
 		this.phaseRemaining = 0;
@@ -223,7 +370,7 @@ export class GameRoom extends Room<GameState> {
 				objectiveDescription: objective.description,
 				objectiveComplete: objective.complete,
 				exposed: objective.exposed,
-				voteCorrect: null
+				voteCorrect: this.voteCorrect.get(sessionId) ?? null
 			});
 		});
 

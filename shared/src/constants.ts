@@ -20,6 +20,9 @@ export const ITEM_PICKUP_RANGE = 48;
 export const LIVE_SECONDS = 180;
 export const MEETING_SECONDS = 75;
 
+/** Maximum characters in a meeting chat message. */
+export const MAX_CHAT_LENGTH = 200;
+
 /** Room capacity (design locks the MVP at 4 players). */
 export const MAX_PLAYERS = 4;
 

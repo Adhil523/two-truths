@@ -30,4 +30,8 @@ export class GameState extends Schema {
 	@type('number') tasksDone = 0;
 	@type('number') tasksTotal = 0;
 	@type({ map: ItemState }) items = new MapSchema<ItemState>();
+	/** Room named by this meeting's claim ('' = no claim yet). Who claimed stays private. */
+	@type('string') claimRoomId = '';
+	/** How many votes are in on the claim — never which way they went. */
+	@type('number') votesCast = 0;
 }
