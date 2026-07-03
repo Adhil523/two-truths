@@ -49,7 +49,7 @@ Companion to the [design doc](./two-truths-design-doc.md) and [tech stack doc](.
 - [x] Any player can call a meeting during the live phase
 - [x] Visitor log: count room visits during live phase; publish "Room X had N visitors" at meeting start (public, anonymous)
 - [x] Design tokens: add `@theme` block + fontsource fonts (Space Grotesk, IBM Plex Mono) to `layout.css` per the style guide
-- [ ] Client UI shell: lobby/join screen (name entry), HUD (phase timer, shared task list, private objective card), phase-conditional rendering (canvas vs meeting panel)
+- [x] Client UI shell: lobby/join screen (name entry), HUD (phase timer, shared task list, private objective card), phase-conditional rendering (canvas vs meeting panel)
 
 ## Phase 5 — Meeting & voting
 

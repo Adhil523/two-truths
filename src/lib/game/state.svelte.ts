@@ -4,7 +4,8 @@ import {
 	SRV,
 	type LogPayload,
 	type ObjectiveAssignPayload,
-	type Phase
+	type Phase,
+	type ResultsPayload
 } from '@two-truths/shared';
 import { joinGameRoom } from './client';
 
@@ -48,12 +49,14 @@ export const game = $state({
 	phase: 'lobby' as Phase,
 	players: {} as Record<string, PlayerView>,
 	items: {} as Record<string, { taken: boolean }>,
+	timeLeft: 0,
 	tasksDone: 0,
 	tasksTotal: 0,
 	/** Private objective — delivered by direct message, never synced state. */
 	objective: null as ObjectiveAssignPayload | null,
 	objectiveComplete: false,
-	logs: [] as LogPayload[]
+	logs: [] as LogPayload[],
+	results: null as ResultsPayload | null
 });
 
 let room: Room | null = null;
@@ -84,11 +87,13 @@ export function disconnect(): void {
 	game.phase = 'lobby';
 	game.players = {};
 	game.items = {};
+	game.timeLeft = 0;
 	game.tasksDone = 0;
 	game.tasksTotal = 0;
 	game.objective = null;
 	game.objectiveComplete = false;
 	game.logs = [];
+	game.results = null;
 }
 
 export function sendMove(dx: number, dy: number): void {
@@ -97,6 +102,10 @@ export function sendMove(dx: number, dy: number): void {
 
 export function sendGameStart(): void {
 	room?.send(MSG.gameStart);
+}
+
+export function sendMeetingCall(): void {
+	room?.send(MSG.meetingCall);
 }
 
 export function sendTaskStart(taskId: string): void {
@@ -165,6 +174,9 @@ function wireRoom(joined: Room): void {
 	state.listen('phase', (value: Phase) => {
 		game.phase = value;
 	});
+	state.listen('timeLeft', (value: number) => {
+		game.timeLeft = value;
+	});
 	state.listen('tasksDone', (value: number) => {
 		game.tasksDone = value;
 	});
@@ -183,6 +195,10 @@ function wireRoom(joined: Room): void {
 
 	joined.onMessage(SRV.log, (payload: LogPayload) => {
 		game.logs.push(payload);
+	});
+
+	joined.onMessage(SRV.results, (payload: ResultsPayload) => {
+		game.results = payload;
 	});
 
 	joined.onLeave(() => {
