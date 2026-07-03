@@ -24,7 +24,7 @@ Companion to the [design doc](./two-truths-design-doc.md) and [tech stack doc](.
 
 ## Phase 1 — Moving-dot milestone (networking proven)
 
-- [ ] Server: `GameState` schema (players map with x/y/name/color, `phase` string) + `GameRoom` (join/leave/move handlers, maxClients 4) + entry point on `:2567`
+- [x] Server: `GameState` schema (players map with x/y/name/color, `phase` string) + `GameRoom` (join/leave/move handlers, maxClients 4) + entry point on `:2567`
 - [ ] Client: thin `colyseus.js` wrapper, `/game` route with `ssr = false`
 - [ ] Client: `GameCanvas.svelte` — PixiJS init/teardown, render synced players, keyboard movement intent
 - [ ] **Milestone check**: two browser tabs each see the other's dot move in real time
